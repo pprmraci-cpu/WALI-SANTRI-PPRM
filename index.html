@@ -1942,7 +1942,7 @@ barP&&h("div",{className:"glass p-3 flex items-end gap-3"},h("div",{className:"f
 body)}
 /* ---------- NOTULENSI: menu utama mandiri (Rapat Pengurus / Sidang Evaluasi, keputusan & tindak lanjut). Memakai komponen dan tabel lap_sidang* / lap_keputusan yang sudah ada ---------- */
 const NOTK="Notulensi";
-function NotulensiHub({toast,adm}){const[per,setPer]=useState(null),[dv,setDv]=useState(null),[er,setEr]=useState(""),[me,setMe]=useState(adm?{peran:"admin",nama:"Admin"}:null),[t2,setT2]=useState(true),[pid,setPid]=useState(""),[tab,setTab]=useState("Rapat dan Sidang Evaluasi");
+function NotulensiLama({toast,adm}){const[per,setPer]=useState(null),[dv,setDv]=useState(null),[er,setEr]=useState(""),[me,setMe]=useState(adm?{peran:"admin",nama:"Admin"}:null),[t2,setT2]=useState(true),[pid,setPid]=useState(""),[tab,setTab]=useState("Rapat dan Sidang Evaluasi");
 useEffect(()=>{let off=false;(async()=>{try{const a=await lpSel(SB.from("lap_periode").select("*").order("tahun_hijriah",{ascending:false}).order("bulan_hijriah",{ascending:false}).limit(1000)),b=await lpSel(SB.from("lap_divisi").select("*").eq("aktif",true).order("urutan")),r=await SB.rpc("lap_saya");if(off)return;const ok=!r.error;setT2(ok);setMe(ok&&r.data&&r.data.ok?r.data:(adm?{peran:"admin",nama:"Admin"}:null));setPer(a);setDv(b);setEr("")}catch(e){if(!off)setEr(lpErr(e))}})();return()=>{off=true}},[]);
 useEffect(()=>{if(per&&!pid){const a=per.find(x=>x.status==="aktif")||per.find(x=>x.status!=="ditutup")||per[0];if(a)setPid(a.id)}},[per]);
 if(er)return h(Note,{t:er});if(!per||!dv)return h(Memuat,null);
@@ -1954,6 +1954,96 @@ h("div",{className:"flex gap-2 overflow-x-auto pb-1"},TABS.map(x=>h(Pill,{key:x,
 !per.length?h(Note,{c:"rgba(253,186,116,.3)",t:"Belum ada periode. Catatan rapat disimpan per periode."+(me.peran==="admin"?" Buat periode di Laporan & Sidang > Dashboard Laporan.":" Hubungi admin.")}):h(React.Fragment,null,
 h("div",{className:"glass p-3 flex items-end gap-3"},h("div",{className:"flex-1 min-w-0"},h(Inp,{f:["pid","Periode",per.map(x=>[x.id,x.nama+(x.status==="aktif"?" (aktif)":x.status==="ditutup"?" (ditutup)":"")])],v:pid,on:(k,x)=>setPid(x)})),ps&&h("div",{className:"pb-2"},h(LpChip,{s:ps.status}))),
 !pid?h(Note,{t:"Pilih periode terlebih dahulu."}):tab===TABS[0]?h(LapSidang,P):h(LapKeputusan,P)))}
+/* ---------- NOTULENSI TAHAP 2: formulir notulensi rapat + arsip (butuh notulensi_tahap2.sql). Tabel: notulensi_rapat, notulensi_pembahasan. Memakai ulang Inp, LpModal, LpSec, LpBtn, LpTag, Pill, Note, Memuat, lpSel, lpW, lpRpc, lpMan ---------- */
+const NT_ERR=e=>{const m=(e&&e.message)||String(e);if(/row-level security|permission denied/i.test(m))return"Tidak diizinkan: hak akses tidak cukup untuk mengubah notulensi.";return m+(/relation|schema cache|could not find the function|notulensi_/i.test(m)?" (jalankan notulensi_tahap2.sql di Supabase)":"")};
+function useNq(fn,deps){const[d,setD]=useState(null),[er,setEr]=useState(""),[t,setT]=useState(0);useEffect(()=>{let off=false;Promise.resolve().then(fn).then(x=>{if(!off){setD(x);setEr("")}}).catch(e=>{if(!off)setEr(NT_ERR(e))});return()=>{off=true}},[...deps,t]);return[d,er,()=>setT(x=>x+1)]}
+function useNact(toast,rl){const[bz,setBz]=useState(false);const act=async(fn,ok,after)=>{setBz(true);try{await fn();if(ok)toast(ok);if(after)after();if(rl)rl()}catch(e){toast(NT_ERR(e))}setBz(false)};return[bz,act]}
+const NT_T0=()=>({id:"",judul:"",tanggal:tdy(),waktu_mulai:"",waktu_selesai:"",tempat:"",ketua_rapat:"",notulis:"",peserta:[],agenda:[],kesimpulan:"",catatan_tambahan:"",waktu_penutupan:""});
+const NT_BF=[["pokok","Pokok pembahasan"],["penyampai","Disampaikan oleh (nama penyampai)"],["uraian","Uraian pembahasan","area"],["usulan","Usulan atau pendapat","area"],["tanggapan","Jawaban atau tanggapan","area"],["keputusan","Keputusan atau kesepakatan","area"],["penanggung_jawab","Penanggung jawab tindak lanjut"],["tenggat","Tenggat waktu","date"],["keterangan","Keterangan tambahan","area"]];
+const ntT=x=>x?String(x).slice(0,5):"";
+const ntK=()=>"k"+Math.random().toString(36).slice(2,9);
+const ntWkt=r=>ntT(r.waktu_mulai)?ntT(r.waktu_mulai)+(ntT(r.waktu_selesai)?"–"+ntT(r.waktu_selesai):""):"";
+const ntMerge=(a,names)=>{const ada=new Set(a.map(p=>String(p.nama).trim().toLowerCase())),n=[];names.forEach(s=>{s=(s||"").trim();const k=s.toLowerCase();if(s&&!ada.has(k)){ada.add(k);n.push({nama:s,hadir:true})}});return n.length?[...a,...n]:a};
+/* kata kunci pencarian -> filter. Tanggal boleh diketik 2026-12-08 atau 08-12-2026 */
+const ntCari=(Q,q)=>{const s=(q||"").replace(/[%,()*\\"]/g," ").trim();if(!s)return Q;let tg="";const a=s.match(/^(\d{4})-(\d{2})-(\d{2})$/),b=s.match(/^(\d{1,2})[-\/](\d{1,2})[-\/](\d{4})$/);if(a)tg=s;else if(b)tg=b[3]+"-"+b[2].padStart(2,"0")+"-"+b[1].padStart(2,"0");return Q.or("judul.ilike.%"+s+"%,ketua_rapat.ilike.%"+s+"%"+(tg?",tanggal.eq."+tg:""))};
+function NtList({v,on,label,add}){const a=v||[];return h("div",{className:"space-y-2"},a.map((x,i)=>h("div",{key:i,className:"flex gap-2 items-start"},h("div",{className:"flex-1 min-w-0"},h(Inp,{f:["x",label+" "+(i+1),"area"],v:x,on:(k,t)=>on(a.map((y,j)=>j===i?t:y))})),h("button",{type:"button",onClick:()=>on(a.filter((_,j)=>j!==i)),className:"text-xs font-bold underline pt-5"},"Hapus"))),!a.length&&h("p",{className:"text-xs mut"},"Belum ada "+label.toLowerCase()+"."),h("button",{type:"button",onClick:()=>on([...a,""]),className:"glass w-full py-2 text-sm font-bold",style:{borderRadius:16}},"+ "+add))}
+function NtPeserta({v,on,t,setT,pengurus}){const a=v||[],tambah=names=>{const r=ntMerge(a,names);if(r!==a){on(r);return true}return false};return h("div",{className:"space-y-2"},
+h(Inp,{f:["t","Tambah peserta (boleh banyak nama sekaligus, satu nama per baris)","area"],v:t,on:(k,x)=>setT(x)}),
+h("div",{className:"flex gap-2 flex-wrap"},h(LpBtn,{k:1,on:()=>{if(tambah(t.split(/\n/)))setT("")},ch:"+ Tambah ke daftar"}),pengurus&&h(LpBtn,{on:()=>tambah(pengurus.map(p=>p.nama)),ch:"Ambil dari data pengurus"})),
+h("p",{className:"text-xs mut"},a.length+" peserta · "+a.filter(p=>p.hadir).length+" hadir"),
+a.map((p,i)=>h("div",{key:i,className:"flex justify-between items-center gap-2 text-sm border-t py-2",style:{borderColor:"rgba(255,255,255,.5)"}},h("span",{className:"min-w-0 truncate"},(i+1)+". "+p.nama),h("span",{className:"flex gap-3 shrink-0 items-center"},h("label",{className:"text-xs flex items-center gap-1"},h("input",{type:"checkbox",checked:!!p.hadir,onChange:e=>on(a.map((y,j)=>j===i?{...y,hadir:e.target.checked}:y))}),"Hadir"),h("button",{type:"button",onClick:()=>on(a.filter((_,j)=>j!==i)),className:"text-xs font-bold underline"},"Hapus")))))}
+/* ---------- Formulir (A. Identitas, B. Pembahasan, C. Penutup, D. Pengelolaan) ---------- */
+function NtForm({id,ro0,canWrite,toast,back}){
+const[f,setF]=useState(NT_T0),[bs,setBs]=useState([]),[ro,setRo]=useState(id?ro0!==false:false),[ld,setLd]=useState(!!id),[er,setEr]=useState(""),[dirty,setDirty]=useState(false),[m,setM]=useState(null),[pt,setPt]=useState(""),[pg,setPg]=useState(null),[bz,act]=useNact(toast);
+const muat=async rid=>{const r=await lpSel(SB.from("notulensi_rapat").select("*").eq("id",rid).single());const b=await lpSel(SB.from("notulensi_pembahasan").select("*").eq("rapat_id",rid).order("nomor",{ascending:true}).order("dibuat_pada",{ascending:true}));
+setF({id:r.id,judul:r.judul||"",tanggal:r.tanggal||"",waktu_mulai:ntT(r.waktu_mulai),waktu_selesai:ntT(r.waktu_selesai),tempat:r.tempat||"",ketua_rapat:r.ketua_rapat||"",notulis:r.notulis||"",peserta:Array.isArray(r.peserta)?r.peserta.filter(p=>p&&p.nama):[],agenda:Array.isArray(r.agenda)?r.agenda:[],kesimpulan:r.kesimpulan||"",catatan_tambahan:r.catatan_tambahan||"",waktu_penutupan:ntT(r.waktu_penutupan)});
+setBs(b.map(x=>({key:x.id,id:x.id,pokok:x.pokok||"",penyampai:x.penyampai||"",uraian:x.uraian||"",usulan:x.usulan||"",tanggapan:x.tanggapan||"",keputusan:x.keputusan||"",penanggung_jawab:x.penanggung_jawab||"",tenggat:x.tenggat||"",keterangan:x.keterangan||""})));setDirty(false);setPt("")};
+useEffect(()=>{if(!id)return;let off=false;muat(id).then(()=>{if(!off)setLd(false)}).catch(e=>{if(!off){setEr(NT_ERR(e));setLd(false)}});return()=>{off=true}},[]);
+useEffect(()=>{let off=false;Promise.resolve(SB.from("lap_anggota").select("id,nama,aktif").order("nama")).then(r=>{if(!off&&r&&!r.error&&r.data){const a=r.data.filter(x=>x.aktif&&x.nama);if(a.length)setPg(a)}}).catch(()=>{});return()=>{off=true}},[]);
+useEffect(()=>{if(!dirty)return;const fn=e=>{e.preventDefault();e.returnValue=""};window.addEventListener("beforeunload",fn);return()=>window.removeEventListener("beforeunload",fn)},[dirty]);
+if(er)return h("div",{className:"space-y-3"},h(LpBtn,{on:back,ch:"‹ Kembali"}),h(Note,{t:er}));
+if(ld)return h(Memuat,null);
+const lock=ro||!canWrite,dr=()=>setDirty(true),up=(k,x)=>{setF(o=>({...o,[k]:x}));dr()},I=(k,l,t)=>h(Inp,{f:[k,l,t],v:f[k],on:up});
+const kembali=()=>{if(dirty&&!confirm("Ada perubahan yang belum disimpan. Tinggalkan halaman ini?"))return;back()};
+const upB=(i,v)=>{setBs(a=>i==null?[...a,{...v,key:ntK(),id:""}]:a.map((x,j)=>j===i?{...x,...v}:x));dr()};
+const delB=i=>{if(!confirm("Hapus pembahasan no. "+(i+1)+"?"))return;setBs(a=>a.filter((_,j)=>j!==i));dr()};
+const mv=(i,d)=>{setBs(a=>{const j=i+d;if(j<0||j>=a.length)return a;const c=[...a];const t=c[i];c[i]=c[j];c[j]=t;return c});dr()};
+const simpan=()=>{const j=(f.judul||"").trim();if(!j){toast("Judul rapat wajib diisi");return}if(!f.tanggal){toast("Tanggal rapat wajib diisi");return}
+const ps=ntMerge(f.peserta,pt.split(/\n/));
+act(async()=>{const r=await lpRpc("notulensi_simpan",{p_rapat:{id:f.id||null,judul:j,tanggal:f.tanggal,waktu_mulai:f.waktu_mulai||null,waktu_selesai:f.waktu_selesai||null,tempat:f.tempat,ketua_rapat:f.ketua_rapat,notulis:f.notulis,peserta:ps,agenda:f.agenda.map(x=>(x||"").trim()).filter(Boolean),kesimpulan:f.kesimpulan,catatan_tambahan:f.catatan_tambahan,waktu_penutupan:f.waktu_penutupan||null},p_pembahasan:bs.map(b=>({id:b.id||null,pokok:b.pokok,penyampai:b.penyampai,uraian:b.uraian,usulan:b.usulan,tanggapan:b.tanggapan,keputusan:b.keputusan,penanggung_jawab:b.penanggung_jawab,tenggat:b.tenggat||null,keterangan:b.keterangan}))});await muat(r.id)},"Notulensi tersimpan ke Supabase")};
+const hapus=()=>{if(!f.id)return;if(!confirm("Hapus notulensi \""+f.judul+"\" beserta seluruh pembahasannya? Tindakan ini tidak dapat dibatalkan."))return;act(()=>lpW(SB.from("notulensi_rapat").delete().eq("id",f.id)),"Notulensi dihapus",()=>{setDirty(false);back()})};
+const kartu=(b,i)=>h("div",{key:b.key,className:"rounded-2xl p-3 space-y-1.5",style:{background:"rgba(var(--pr),.55)"}},
+h("div",{className:"flex justify-between items-start gap-2"},h("div",{className:"min-w-0"},h("b",{className:"text-sm block"},(i+1)+". "+b.pokok),b.penyampai&&h("span",{className:"text-xs mut block"},"Disampaikan oleh: "+b.penyampai)),
+!lock&&h("div",{className:"flex gap-3 shrink-0 text-xs font-bold"},h("button",{type:"button",onClick:()=>mv(i,-1),disabled:i===0,className:"disabled:opacity-30",title:"Naikkan"},"↑"),h("button",{type:"button",onClick:()=>mv(i,1),disabled:i===bs.length-1,className:"disabled:opacity-30",title:"Turunkan"},"↓"),h("button",{type:"button",onClick:()=>setM({i,v:b}),className:"underline"},"Edit"),h("button",{type:"button",onClick:()=>delB(i),className:"underline"},"Hapus"))),
+NT_BF.slice(2).filter(([k])=>b[k]).map(([k,l])=>h("div",{key:k,className:"text-xs"},h("b",null,l+": "),h("span",{className:"whitespace-pre-wrap"},k==="tenggat"?tgl(b[k]):b[k]))));
+return h("div",{className:"space-y-3 fade"},
+h("div",{className:"flex items-center gap-2"},h("button",{onClick:kembali,className:"glass px-3 py-2 text-sm font-bold",style:{borderRadius:14}},"‹ Arsip"),h("div",{className:"min-w-0 flex-1"},h("b",{className:"block truncate"},f.id?(f.judul||"Notulensi"):"Notulensi Baru"),h("span",{className:"text-xs mut"},lock?(canWrite?"Mode baca":"Mode baca (hak akses hanya melihat)"):"Mode edit")),dirty&&h(LpTag,{t:"Belum disimpan",c:"#d97706"}),lock&&canWrite&&h(LpBtn,{k:1,on:()=>setRo(false),ch:"Edit"})),
+dirty&&h(Note,{c:"rgba(253,186,116,.3)",t:"Ada perubahan yang belum disimpan. Tekan \"Simpan ke Supabase\" di bagian paling bawah."}),
+h("fieldset",{disabled:lock,style:{border:0,padding:0,margin:0,minWidth:0},className:"space-y-3"},
+h(LpSec,{t:"A. Identitas Rapat"},
+I("judul","Judul rapat"),I("tanggal","Hari dan tanggal","date"),
+h("div",{className:"grid grid-cols-2 gap-2"},I("waktu_mulai","Waktu mulai","time"),I("waktu_selesai","Waktu selesai","time")),
+I("tempat","Tempat"),
+h("div",{className:"grid grid-cols-1 sm:grid-cols-2 gap-2"},I("ketua_rapat","Ketua rapat (ketik manual)"),I("notulis","Notulis (ketik manual)")),
+h("b",{className:"text-xs mut block pt-1"},"Daftar peserta"),
+h(NtPeserta,{v:f.peserta,on:x=>up("peserta",x),t:pt,setT:x=>{setPt(x);dr()},pengurus:pg}),
+h("b",{className:"text-xs mut block pt-1"},"Agenda rapat"),
+h(NtList,{v:f.agenda,on:x=>up("agenda",x),label:"Agenda",add:"Tambah agenda"})),
+h(LpSec,{t:"B. Pembahasan Rapat ("+bs.length+")",r:!lock&&h(LpBtn,{k:1,on:()=>setM({i:null,v:{}}),ch:"+ Pembahasan"})},
+!bs.length&&h("p",{className:"text-xs mut"},"Belum ada pembahasan."),bs.map(kartu)),
+h(LpSec,{t:"C. Penutup"},I("kesimpulan","Kesimpulan rapat","area"),I("catatan_tambahan","Catatan tambahan","area"),I("waktu_penutupan","Waktu penutupan","time"))),
+h(LpSec,{t:"D. Pengelolaan"},h("div",{className:"flex flex-wrap gap-2"},
+!lock&&h(LpBtn,{k:1,d:bz,on:simpan,ch:bz?"Menyimpan...":"Simpan ke Supabase"}),
+lock&&canWrite&&h(LpBtn,{k:1,on:()=>setRo(false),ch:"Edit notulensi"}),
+f.id&&canWrite&&h(LpBtn,{d:bz,on:hapus,ch:"Hapus notulensi"}),
+h(LpBtn,{on:kembali,ch:"Kembali ke arsip"})),
+h("p",{className:"text-xs mut"},"Pembahasan yang ditambah, diubah, atau dihapus baru masuk database setelah menekan Simpan.")),
+m&&h(LpModal,{title:m.i==null?"Pembahasan Baru":"Edit Pembahasan "+(m.i+1),fields:NT_BF,init:m.v,onSave:v=>{if(!(v.pokok||"").trim()){toast("Pokok pembahasan wajib diisi");return}const o={};NT_BF.forEach(([k])=>{o[k]=(v[k]||"").trim()});upB(m.i,o);setM(null)},onClose:()=>setM(null),bz:false,note:"Perubahan masuk ke formulir lebih dulu, lalu disimpan ke database lewat tombol Simpan."}))}
+/* ---------- Arsip notulensi: daftar, pencarian (judul, tanggal, ketua rapat), buka, edit, hapus ---------- */
+function NtRapat({toast,adm}){
+const AD={peran:"admin",nama:"Admin"},[me,setMe]=useState(adm?AD:void 0),[q,setQ]=useState(""),[qa,setQa]=useState(""),[d1,setD1]=useState(""),[d2,setD2]=useState(""),[lim,setLim]=useState(30),[view,setView]=useState(null);
+useEffect(()=>{let off=false;Promise.resolve(SB.rpc("lap_saya")).then(r=>{if(!off)setMe(r&&r.data&&r.data.ok?r.data:(adm?AD:null))}).catch(()=>{if(!off)setMe(adm?AD:null)});return()=>{off=true}},[]);
+useEffect(()=>{const t=setTimeout(()=>setQa(q),350);return()=>clearTimeout(t)},[q]);
+const[rows,er,rl]=useNq(()=>{let Q=SB.from("notulensi_rapat").select("id,judul,tanggal,waktu_mulai,waktu_selesai,tempat,ketua_rapat,notulis,notulensi_pembahasan(count)").order("tanggal",{ascending:false}).order("dibuat_pada",{ascending:false}).limit(lim);Q=ntCari(Q,qa);if(d1)Q=Q.gte("tanggal",d1);if(d2)Q=Q.lte("tanggal",d2);return lpSel(Q)},[qa,d1,d2,lim]),[bz,act]=useNact(toast,null);
+if(me===void 0)return h(Memuat,null);
+if(!me)return h(Note,{t:"Akun ini belum terdaftar sebagai pengurus. Hubungi admin untuk mengatur hak akses."});
+const canWrite=!!adm||lpMan(me),buka=(id,ro)=>setView({id,ro}),balik=()=>{setView(null);rl()};
+if(view)return h(NtForm,{key:view.id||"baru",id:view.id,ro0:view.ro,canWrite,toast,back:balik});
+const hapus=r=>{if(!confirm("Hapus notulensi \""+r.judul+"\" beserta seluruh pembahasannya? Tindakan ini tidak dapat dibatalkan."))return;act(()=>lpW(SB.from("notulensi_rapat").delete().eq("id",r.id)),"Notulensi dihapus",rl)},filt=!!(q||d1||d2);
+return h("div",{className:"space-y-3 fade"},
+h("div",{className:"glass p-4 flex justify-between items-center gap-2"},h("div",null,h("b",{className:"text-lg block"},"Notulensi Rapat"),h("span",{className:"text-xs mut"},rows?rows.length+" notulensi"+(filt?" (hasil pencarian)":""):"Memuat...")),canWrite&&h(LpBtn,{k:1,on:()=>buka(null,false),ch:"+ Notulensi Baru"})),
+h("div",{className:"glass p-4 space-y-2"},h(Inp,{f:["q","Cari judul rapat, ketua rapat, atau tanggal (mis. 2026-12-08 atau 08-12-2026)"],v:q,on:(k,x)=>setQ(x)}),
+h("div",{className:"grid grid-cols-2 gap-2"},h(Inp,{f:["d1","Dari tanggal","date"],v:d1,on:(k,x)=>{setD1(x);setLim(30)}}),h(Inp,{f:["d2","Sampai tanggal","date"],v:d2,on:(k,x)=>{setD2(x);setLim(30)}})),
+filt&&h(LpBtn,{on:()=>{setQ("");setQa("");setD1("");setD2("");setLim(30)},ch:"Reset pencarian"})),
+er?h(Note,{t:er}):!rows?h(Memuat,null):h(React.Fragment,null,
+!rows.length&&h("div",{className:"glass p-5 text-sm text-center mut"},filt?"Tidak ada notulensi yang cocok dengan pencarian.":"Belum ada notulensi."+(canWrite?" Tekan \"+ Notulensi Baru\" untuk mulai.":"")),
+rows.map(r=>{const n=r.notulensi_pembahasan&&r.notulensi_pembahasan[0]?r.notulensi_pembahasan[0].count:0;return h("div",{key:r.id,className:"glass p-4 space-y-2"},
+h("button",{onClick:()=>buka(r.id,true),className:"w-full text-left"},h("b",{className:"block text-sm"},r.judul),h("span",{className:"block text-xs mut"},tgl(r.tanggal)+(ntWkt(r)?" · "+ntWkt(r):"")+(r.tempat?" · "+r.tempat:"")),h("span",{className:"block text-xs mut"},"Ketua: "+(r.ketua_rapat||"-")+" · Notulis: "+(r.notulis||"-")+" · "+n+" pembahasan")),
+h("div",{className:"flex gap-2"},h(LpBtn,{on:()=>buka(r.id,true),ch:"Buka"}),canWrite&&h(LpBtn,{on:()=>buka(r.id,false),ch:"Edit"}),canWrite&&h(LpBtn,{d:bz,on:()=>hapus(r),ch:"Hapus"})))}),
+rows.length>=lim&&h(LpBtn,{on:()=>setLim(x=>x+30),ch:"Muat lebih banyak"})))}
+/* ---------- Menu Notulensi: tab baru "Notulensi Rapat" + fitur lama (Sidang Evaluasi & Keputusan) tetap utuh ---------- */
+function NotulensiHub({toast,adm}){const TB=["Notulensi Rapat","Sidang Evaluasi dan Keputusan"],[tb,setTb]=useState(TB[0]);
+return h("div",{className:"space-y-3 fade"},h("div",{className:"flex gap-2 overflow-x-auto pb-1"},TB.map(x=>h(Pill,{key:x,k:tb===x,on:()=>setTb(x),ch:x}))),tb===TB[0]?h(NtRapat,{key:"nt",toast,adm}):h(NotulensiLama,{key:"lama",toast,adm}))}
 function PengurusApp({auth,logout,toast}){const NAV=["Dashboard Laporan","Laporan Bulanan","Evaluasi Ketetapan Pengurus","Unduh dan Cetak Laporan","Notulensi"],[p,setP]=useState(NAV[0]);
 return h("div",{className:"min-h-screen p-3 md:p-6 max-w-5xl mx-auto space-y-3"},
 h("div",{className:"glass p-4 flex justify-between items-center gap-3"},h("div",{className:"min-w-0"},h("div",{className:"text-xs font-bold uppercase tracking-widest mut"},"PPRM · Laporan & Sidang"),h("b",{className:"block truncate"},auth.name)),h("button",{onClick:logout,className:"grad px-4 py-2 rounded-2xl text-sm font-bold"},"Keluar")),
