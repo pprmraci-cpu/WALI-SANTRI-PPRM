@@ -1724,64 +1724,28 @@ parts.push(lh,u);cen.push(ch);off+=lh.length+u.length}
 let cs=0;cen.forEach(x=>cs+=x.length);const en=new Uint8Array(22),e=new DataView(en.buffer);e.setUint32(0,0x06054b50,true);e.setUint16(8,cen.length,true);e.setUint16(10,cen.length,true);e.setUint32(12,cs,true);e.setUint32(16,off,true);
 return new Blob([...parts,...cen,en])};
 /* ---------- model dokumen tunggal dari data Supabase ---------- */
-const udBuat=D=>{const{br,pr,d,lap,prog,mas,ket,kep,lamp,riw,ag}=D,isi={...LP_ISI0,...(lap.isi||{})},cnt=(a,f)=>a.filter(f).length,pct=(a,b)=>b?Math.round(a*100/b):0;
-const per1=p=>ag.find(a=>a.peran===p);
-const tot=prog.length,ok=cnt(prog,x=>x.status==="terlaksana"),pro=cnt(prog,x=>x.status==="proses"),bel=cnt(prog,x=>x.status==="belum"),tdk=cnt(prog,x=>x.status==="tidak_terlaksana");
+const udBuat=D=>{const{br,pr,d,lap,ket,lamp,riw,ag}=D,isi={...LP_ISI0,...(lap.isi||{})};
 const rows=a=>(a||[]).filter(x=>x&&Object.values(x).some(v=>udT(v)!==""));
 const tugas=rows(isi.tugas),agenda=rows(isi.agenda),pres=rows(isi.presensi),inv=rows(isi.inventaris),kd=rows(isi.ketetapan);
-const NO="Belum ada data yang dicatat.",S=[];const N=(a,f)=>a.length?f():[{k:"note",x:NO}];
-const teks=[["Keberhasilan",isi.keberhasilan],["Kekurangan",isi.kekurangan]].filter(z=>udT(z[1]));
-S.push({t:"Identitas Pesantren",b:[{k:"kv",r:[["Nama Pesantren",br.pesantren],["Alamat",br.alamat],["Jenis Dokumen","Laporan Kegiatan Divisi"],["Sumber Data","Aplikasi "+br.nama+" (modul Laporan & Sidang)"]]}]});
-S.push({t:"Periode Laporan (Hijriah)",b:[{k:"kv",r:[["Periode",pr.nama],["Bulan Hijriah",HM[pr.bulan_hijriah-1]||"-"],["Tahun Hijriah",pr.tahun_hijriah+" H"],["Tanggal Awal",udTgl(pr.tgl_mulai)],["Tanggal Akhir",udTgl(pr.tgl_selesai)],["Status Periode",LAP_ST[pr.status]||pr.status]].concat(udT(pr.catatan)?[["Catatan Periode",pr.catatan]]:[])}]});
-const kor=d.koordinator&&per1(d.koordinator);
-S.push({t:"Identitas Divisi",b:[{k:"kv",r:[["Nama Divisi",d.nama],["Penanggung Jawab",lap.penanggung_jawab||"-"],["Jabatan",isi.jabatan||"-"],["Koordinator Bidang",d.koordinator?(LP_PERAN[d.koordinator]||d.koordinator)+(kor?" ("+kor.nama+")":""):"-"],["Status Laporan",(LP_STL[lap.status]||lap.status)+(lap.revisi_ke?" (revisi ke-"+lap.revisi_ke+")":"")],["Terakhir Diperbarui",lpWkt(lap.diubah_pada)]]}]});
-const kin=[];
-kin.push({k:"sub",x:"Ringkasan Pelaksanaan Program Kerja"});
-kin.push(...N(prog,()=>[{k:"kv",r:[["Jumlah Program",String(tot)],["Terlaksana",ok+" ("+pct(ok,tot)+"%)"],["Proses",pro+" ("+pct(pro,tot)+"%)"],["Belum",bel+" ("+pct(bel,tot)+"%)"],["Tidak Terlaksana",tdk+" ("+pct(tdk,tot)+"%)"]]},{k:"tb",c:["No","Kegiatan","Target","Realisasi","Status"],w:[6,40,17,19,18],r:prog.map(x=>[String(x.nomor),x.kegiatan,x.target||"-",x.realisasi||"-",LP_PRG[x.status]||x.status])}]));
-kin.push({k:"sub",x:"Daftar Tugas dan Status Pelaksanaan"});
-kin.push(...N(tugas,()=>[{k:"tb",c:["No","Tugas","Status","Keterangan"],w:[6,50,16,28],r:tugas.map((x,i)=>[String(i+1),x.tugas||"-",x.status||"-",x.keterangan||"-"])}]));
-teks.forEach(z=>{kin.push({k:"sub",x:z[0]});kin.push({k:"p",x:z[1]})});
-S.push({t:"Kinerja Divisi",b:kin});
+const NO="Belum ada data yang dicatat.",S=[],N=(a,f)=>a.length?f():[{k:"note",x:NO}];
+S.push({t:"Identitas Pesantren",b:[{k:"kv",r:[["Nama Pesantren",br.pesantren],["Alamat",br.alamat],["Jenis Dokumen","Laporan Bulanan / Laporan Kegiatan Divisi"]]}]});
+S.push({t:"Periode Laporan (Hijriah)",b:[{k:"kv",r:[["Periode",pr.nama],["Bulan Hijriah",HM[pr.bulan_hijriah-1]||"-"],["Tahun Hijriah",(pr.tahun_hijriah||"")+" H"],["Tanggal Awal",udTgl(pr.tgl_mulai)],["Tanggal Akhir",udTgl(pr.tgl_selesai)],["Status Periode",LAP_ST[pr.status]||pr.status]].concat(udT(pr.catatan)?[["Catatan Periode",pr.catatan]]:[])}]});
+S.push({t:"Identitas Divisi",b:[{k:"kv",r:[["Nama Divisi",d.nama],["Penanggung Jawab",lap.penanggung_jawab||"-"],["Jabatan",isi.jabatan||"-"],["Status Laporan",(LP_STL[lap.status]||lap.status)+(lap.revisi_ke?" (revisi ke-"+lap.revisi_ke+")":"")],["Terakhir Diperbarui",lpWkt(lap.diubah_pada)]]}]});
+const lb=[{k:"sub",x:"Ringkasan Laporan Bulanan"}];
+[["Keberhasilan",isi.keberhasilan],["Kekurangan",isi.kekurangan],["Kendala",isi.kendala],["Faktor Pendukung",isi.pendukung],["Evaluasi",isi.evaluasi],["Saran dan Usulan",isi.usulan]].filter(z=>udT(z[1])).forEach(z=>{lb.push({k:"sub",x:z[0]});lb.push({k:"p",x:z[1]})});
+lb.push({k:"sub",x:"Tugas dan Tanggung Jawab"});lb.push(...N(tugas,()=>[{k:"tb",c:["No","Tugas","Status","Keterangan"],w:[6,50,16,28],r:tugas.map((x,i)=>[String(i+1),x.tugas||"-",x.status||"-",x.keterangan||"-"])}]));
+S.push({t:"Laporan Bulanan",b:lb});
 const keg=[{k:"sub",x:"Agenda dan Kegiatan"}];
 keg.push(...N(agenda,()=>[{k:"tb",c:["No","Agenda / Kegiatan","Tanggal","Waktu","Sasaran","Keterangan"],w:[5,28,22,12,17,16],r:agenda.map((x,i)=>[String(i+1),x.kegiatan||"-",x.tanggal?udTgl(x.tanggal):"-",x.waktu||"-",x.sasaran||"-",x.keterangan||"-"])}]));
-keg.push({k:"sub",x:"Presensi / Data Pendukung"});
-keg.push(...N(pres,()=>[{k:"tb",c:["No","Uraian","Hadir","Total","Persentase","Keterangan"],w:[5,35,10,10,12,28],r:pres.map((x,i)=>{const h1=Number(x.hadir),t1=Number(x.total),ada=udT(x.hadir)!==""&&udT(x.total)!==""&&t1>0&&!isNaN(h1)&&!isNaN(t1);return[String(i+1),x.uraian||"-",udT(x.hadir)||"-",udT(x.total)||"-",ada?pct(h1,t1)+"%":"-",x.keterangan||"-"]})}]));
-keg.push({k:"sub",x:"Inventaris"});
-keg.push(...N(inv,()=>[{k:"tb",c:["No","Nama Barang","Jumlah","Kondisi","Keterangan"],w:[6,38,12,16,28],r:inv.map((x,i)=>[String(i+1),x.barang||"-",udT(x.jumlah)||"-",x.kondisi||"-",x.keterangan||"-"])}]));
-S.push({t:"Kegiatan Divisi",b:keg});
-const ev=[{k:"sub",x:"Evaluasi Program Kerja"}];
-ev.push(...N(prog,()=>[{k:"tb",c:["No","Kegiatan","Hasil Kegiatan","Faktor Pendukung","Kendala / Masalah","Evaluasi"],w:[5,22,19,18,18,18],r:prog.map(x=>[String(x.nomor),x.kegiatan,x.hasil||"-",x.faktor_pendukung||"-",x.kendala||"-",x.evaluasi||"-"])}]));
-[["Kendala",isi.kendala],["Faktor Pendukung",isi.pendukung],["Evaluasi Divisi",isi.evaluasi],["Usulan Perbaikan",isi.usulan]].filter(z=>udT(z[1])).forEach(z=>{ev.push({k:"sub",x:z[0]});ev.push({k:"p",x:z[1]})});
-ev.push({k:"sub",x:"Saran, Usulan, dan Kritik untuk Divisi"});
-ev.push(...N(mas,()=>[{k:"tb",c:["No","Tanggal","Pengirim","Jenis","Isi","Tanggapan"],w:[5,19,14,10,28,24],r:mas.map((x,i)=>[String(i+1),udTgl(x.tanggal),x.nama||"-",LP_JNS[x.jenis]||x.jenis||"-",x.isi||"-",(x.tanggapan?x.tanggapan+"\n":"")+"Status: "+(x.status==="baru"?"Baru":x.status==="dibahas"?"Dibahas":x.status==="selesai"?"Selesai":x.status||"-")])}]));
-S.push({t:"Evaluasi",b:ev});
-const kt=[{k:"sub",x:"Ketetapan Divisi"}];
-kt.push(...N(kd,()=>[{k:"tb",c:["No","Ketetapan","Keterangan"],w:[6,60,34],r:kd.map((x,i)=>[String(i+1),x.ketetapan||"-",x.keterangan||"-"])}]));
-kt.push({k:"sub",x:"Evaluasi Ketetapan Pengurus"});
-kt.push(...N(ket,()=>[{k:"tb",c:["No","Ketetapan","Status","Catatan Evaluasi","Tindak Lanjut"],w:[6,32,14,24,24],r:ket.map(x=>[String(x.nomor),x.isi,LP_PRG[x.status]||x.status,x.catatan_evaluasi||"-",x.tindak_lanjut||"-"])}]));
-kt.push({k:"sub",x:"Keputusan Sidang Evaluasi"});
-kt.push(...N(kep,()=>[{k:"tb",c:["No","Keputusan","Sidang","Penanggung Jawab","Tenggat","Status"],w:[5,31,18,16,15,15],r:kep.map(x=>[String(x.nomor),x.isi,(x.lap_sidang&&x.lap_sidang.judul)||"-",x.penanggung_jawab||"-",x.tenggat?udTgl(x.tenggat):"-",(LP_KST[x.status]||x.status)+(udT(x.catatan)?"\n"+x.catatan:"")])}]));
-S.push({t:"Ketetapan",b:kt});
-const gb=lamp.filter(x=>x.img),lain=lamp.filter(x=>!x.img);
-const dk=[];if(!lamp.length)dk.push({k:"note",x:"Belum ada foto atau dokumen pendukung yang diunggah."});
-if(gb.length)dk.push({k:"img",r:gb.map(x=>({nama:x.nama,jpg:x.img.u8,w:x.img.w,h:x.img.h}))});
-if(lain.length){dk.push({k:"sub",x:"Berkas Pendukung Lain"});dk.push({k:"tb",c:["No","Nama Berkas","Ukuran"],w:[8,72,20],r:lain.map((x,i)=>[String(i+1),x.nama,x.ukuran?udUkr(x.ukuran):"-"])})}
-S.push({t:"Dokumentasi",b:dk});
-const ks=[];
-ks.push("Pada periode "+pr.nama+" ("+udTgl(pr.tgl_mulai)+" s/d "+udTgl(pr.tgl_selesai)+"), "+d.nama+" melaporkan "+(tot?tot+" program kerja, dengan "+ok+" terlaksana ("+pct(ok,tot)+"%), "+pro+" dalam proses, "+bel+" belum dilaksanakan, dan "+tdk+" tidak terlaksana.":"belum ada program kerja yang tercatat."));
-const sm=[];if(tugas.length)sm.push(tugas.length+" tugas");if(agenda.length)sm.push(agenda.length+" agenda kegiatan");if(pres.length)sm.push(pres.length+" data presensi");if(inv.length)sm.push(inv.length+" jenis inventaris");
-ks.push(sm.length?"Laporan ini juga memuat "+sm.join(", ")+".":"Laporan ini belum memuat tugas, agenda, presensi, maupun inventaris.");
-const ex=[];if(mas.length)ex.push(mas.length+" saran/usulan/kritik");if(ket.length)ex.push(ket.length+" evaluasi ketetapan pengurus");if(kep.length)ex.push(kep.length+" keputusan sidang");if(lamp.length)ex.push(lamp.length+" berkas dokumentasi");
-if(ex.length)ks.push("Terkait divisi ini tercatat "+ex.join(", ")+".");
-ks.push("Status laporan saat dokumen ini disusun: "+(LP_STL[lap.status]||lap.status)+(lap.status==="disahkan"?".":" (belum disahkan)."));
-const kb=ks.map(x=>({k:"p",x}));if(udT(isi.usulan))kb.push({k:"p",x:"Usulan perbaikan dari divisi: "+udT(isi.usulan)});
-S.push({t:"Kesimpulan",b:kb});
-const sah=riw.filter(x=>x.ke==="disahkan").pop(),tg=sah&&sah.pada?new Date(sah.pada).toLocaleDateString("sv-SE",{timeZone:"Asia/Jakarta"}):null;
-const sg=[{peran:"Kepala Divisi / Penanggung Jawab",nama:lap.penanggung_jawab||"",jab:isi.jabatan||d.nama}];
-if(d.koordinator&&LP_PERAN[d.koordinator])sg.push({peran:LP_PERAN[d.koordinator]+" (Koordinator)",nama:(kor&&kor.nama)||"",jab:""});
-sg.push({peran:"Sekretaris",nama:(per1("sekretaris")||{}).nama||"",jab:""});sg.push({peran:"Ketua Umum",nama:(per1("ketua_umum")||{}).nama||"",jab:""});
-S.push({t:"Pengesahan dan Tanda Tangan",b:[{k:"ttd",r:sg,tgl:tg?"Disahkan: "+tgl(tg):"Dicetak: "+tgl(tdy())}]});
-return{br,judul:"LAPORAN KEGIATAN DIVISI",divisi:d.nama,periode:pr.nama,rentang:udTgl(pr.tgl_mulai)+" s/d "+udTgl(pr.tgl_selesai),pj:lap.penanggung_jawab||"",S,logo:D.logo||null,kaki:"Laporan "+d.nama+" - "+pr.nama}};
+keg.push({k:"sub",x:"Presensi / Data Pendukung"});keg.push(...N(pres,()=>[{k:"tb",c:["No","Uraian","Hadir","Total","Persentase","Keterangan"],w:[5,35,10,10,12,28],r:pres.map((x,i)=>{const h1=Number(x.hadir),t1=Number(x.total),ok=udT(x.hadir)!==""&&udT(x.total)!==""&&t1>0&&!isNaN(h1)&&!isNaN(t1);return[String(i+1),x.uraian||"-",udT(x.hadir)||"-",udT(x.total)||"-",ok?Math.round(h1*100/t1)+"%":"-",x.keterangan||"-"]})}]));
+keg.push({k:"sub",x:"Inventaris"});keg.push(...N(inv,()=>[{k:"tb",c:["No","Nama Barang","Jumlah","Kondisi","Keterangan"],w:[6,38,12,16,28],r:inv.map((x,i)=>[String(i+1),x.barang||"-",udT(x.jumlah)||"-",x.kondisi||"-",x.keterangan||"-"])}]));
+S.push({t:"Kegiatan dan Pendukung",b:keg});
+S.push({t:"Evaluasi Ketetapan Pengurus",b:N(ket,()=>[{k:"tb",c:["No","Ketetapan","Status","Catatan Evaluasi","Tindak Lanjut"],w:[6,32,14,24,24],r:ket.map(x=>[String(x.nomor||""),x.isi||"-",LP_PRG[x.status]||x.status||"-",x.catatan_evaluasi||"-",x.tindak_lanjut||"-"])}])});
+const gb=(lamp||[]).filter(x=>x.img),lain=(lamp||[]).filter(x=>!x.img),dk=[];if(!(lamp||[]).length)dk.push({k:"note",x:"Belum ada foto atau dokumen pendukung yang diunggah."});if(gb.length)dk.push({k:"img",r:gb.map(x=>({nama:x.nama,jpg:x.img.u8,w:x.img.w,h:x.img.h}))});if(lain.length){dk.push({k:"tb",c:["No","Nama Berkas","Ukuran"],w:[8,72,20],r:lain.map((x,i)=>[String(i+1),x.nama,x.ukuran?udUkr(x.ukuran):"-"])})}S.push({t:"Dokumentasi",b:dk});
+const ks=["Laporan ini disusun untuk menyampaikan pelaksanaan kegiatan dan evaluasi divisi pada periode "+pr.nama+"."];if(agenda.length)ks.push("Pada periode ini tercatat "+agenda.length+" agenda atau kegiatan.");if(tugas.length)ks.push("Terdapat "+tugas.length+" tugas yang dicatat dalam laporan.");if(ket.length)ks.push("Evaluasi mencakup "+ket.length+" ketetapan pengurus.");ks.push("Status laporan saat dokumen ini disusun: "+(LP_STL[lap.status]||lap.status)+".");S.push({t:"Kesimpulan",b:ks.map(x=>({k:"p",x}))});
+const sah=(riw||[]).filter(x=>x.ke==="disahkan").pop(),tg=sah&&sah.pada?new Date(sah.pada).toLocaleDateString("sv-SE",{timeZone:"Asia/Jakarta"}):null,per1=x=>ag.find(a=>a.peran===x),sg=[{peran:"Kepala Divisi / Penanggung Jawab",nama:lap.penanggung_jawab||"",jab:isi.jabatan||d.nama},{peran:"Sekretaris",nama:(per1("sekretaris")||{}).nama||"",jab:""},{peran:"Ketua Umum",nama:(per1("ketua_umum")||{}).nama||"",jab:""}];
+S.push({t:"Pengesahan dan Tanda Tangan",b:[{k:"ttd",r:sg,tgl:tg?"Disahkan: "+tg:"Dicetak: "+tgl(tdy())}]});
+return{br,judul:"LAPORAN BULANAN",divisi:d.nama,periode:pr.nama,rentang:udTgl(pr.tgl_mulai)+" s/d "+udTgl(pr.tgl_selesai),pj:lap.penanggung_jawab||"",S,logo:D.logo||null,kaki:"Laporan "+d.nama+" - "+pr.nama}};
 /* ---------- Word (.docx) A4 ---------- */
 const udX=s=>String(s==null?"":s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const udDocx=M=>{const media=[],TEAL="0F766E",LT="CCF0EA",TW=9638;let rid=10,seq=1;
@@ -1898,11 +1862,11 @@ const udAmbil=async(per,dv,pid,did)=>{const pr=per.find(x=>x.id===pid),d=dv.find
 const lap=await lpSel(SB.from("lap_laporan").select("*").eq("periode_id",pid).eq("divisi_id",did).maybeSingle());
 if(!lap)throw new Error("Laporan "+d.nama+" untuk "+pr.nama+" belum dibuat, jadi belum ada data yang dapat diunduh.");
 const S=(t,f)=>lpSel(f(SB.from(t).select(t==="lap_keputusan"?"*,lap_sidang!inner(judul,periode_id)":"*")));
-const[prog,mas,ket,kep,lamp,riw]=await Promise.all([S("lap_program",q=>q.eq("periode_id",pid).eq("divisi_id",did).order("nomor")),S("lap_masukan",q=>q.eq("periode_id",pid).eq("divisi_id",did).order("tanggal")),S("lap_ketetapan",q=>q.eq("periode_id",pid).eq("divisi_id",did).order("nomor")),S("lap_keputusan",q=>q.eq("lap_sidang.periode_id",pid).eq("divisi_id",did).order("nomor")),S("lap_lampiran",q=>q.eq("laporan_id",lap.id).order("pada")),S("lap_status_riwayat",q=>q.eq("laporan_id",lap.id).order("pada"))]);
+const[ket,lamp,riw]=await Promise.all([S("lap_ketetapan",q=>q.eq("periode_id",pid).eq("divisi_id",did).order("nomor")),S("lap_lampiran",q=>q.eq("laporan_id",lap.id).order("pada")),S("lap_status_riwayat",q=>q.eq("laporan_id",lap.id).order("pada"))]);
 let ag=[];try{ag=await lpSel(SB.from("lap_anggota").select("nama,peran,divisi_id,aktif").eq("aktif",true).order("nama"))}catch(e){}
 const logo=await udLogo(),gb=lamp.filter(x=>/^image\//.test(x.tipe||"")||/\.(png|jpe?g|gif|webp)$/i.test(x.nama||"")).slice(0,40);
 await Promise.all(gb.map(async x=>{x.img=await udFoto(x)}));
-return{br:{nama:BRV.nama,pesantren:BRV.pesantren,alamat:udAlamat()},logo,pr,d,lap,prog,mas,ket,kep,lamp,riw,ag}};
+return{br:{nama:BRV.nama,pesantren:BRV.pesantren,alamat:udAlamat()},logo,pr,d,lap,ket,lamp,riw,ag}};
 const udSimpan=(blob,nama,tipe)=>{const u=URL.createObjectURL(new Blob([blob],{type:tipe})),a=document.createElement("a");a.href=u;a.download=nama;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),4000)};
 function LapUnduh({per,dv,me,pid:p0,toast}){const L=lpLihatDiv(me,dv),[pid,setPid]=useState(p0),[did,setDid]=useState(L[0]?L[0].id:""),[bz,setBz]=useState(""),[lp,setLp]=useState(void 0),b=useBr();
 useEffect(()=>{if(!pid||!did){setLp(null);return}let off=false;setLp(void 0);lpSel(SB.from("lap_laporan").select("status,revisi_ke,penanggung_jawab,diubah_pada").eq("periode_id",pid).eq("divisi_id",did).maybeSingle()).then(r=>{if(!off)setLp(r||null)}).catch(()=>{if(!off)setLp(null)});return()=>{off=true}},[pid,did]);
@@ -1972,6 +1936,11 @@ h(Inp,{f:["t","Tambah peserta (boleh banyak nama sekaligus, satu nama per baris)
 h("div",{className:"flex gap-2 flex-wrap"},h(LpBtn,{k:1,on:()=>{if(tambah(t.split(/\n/)))setT("")},ch:"+ Tambah ke daftar"}),pengurus&&h(LpBtn,{on:()=>tambah(pengurus.map(p=>p.nama)),ch:"Ambil dari data pengurus"})),
 h("p",{className:"text-xs mut"},a.length+" peserta · "+a.filter(p=>p.hadir).length+" hadir"),
 a.map((p,i)=>h("div",{key:i,className:"flex justify-between items-center gap-2 text-sm border-t py-2",style:{borderColor:"rgba(255,255,255,.5)"}},h("span",{className:"min-w-0 truncate"},(i+1)+". "+p.nama),h("span",{className:"flex gap-3 shrink-0 items-center"},h("label",{className:"text-xs flex items-center gap-1"},h("input",{type:"checkbox",checked:!!p.hadir,onChange:e=>on(a.map((y,j)=>j===i?{...y,hadir:e.target.checked}:y))}),"Hadir"),h("button",{type:"button",onClick:()=>on(a.filter((_,j)=>j!==i)),className:"text-xs font-bold underline"},"Hapus")))))}
+/* Cetak Notulensi A4: memakai identitas kop resmi aplikasi; nama/jabatan tanda tangan dapat diedit di jendela pratinjau. */
+const ntEsc=x=>String(x==null?"":x).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ntCetak=(f,bs,mode)=>{const logo=BRV.logo||"",nama=BRV.pesantren||"PONDOK PESANTREN ROUDLOTUL MUTA'ALLIMIN",alamat=(typeof udAlamat==="function"?udAlamat():"")||"",fmt=x=>x?new Date(x+"T00:00:00").toLocaleDateString("id-ID",{day:"2-digit",month:"long",year:"numeric"}):"-",pes=(f.peserta||[]).map((p,i)=>(i+1)+". "+ntEsc(p.nama)+(p.hadir?" (Hadir)":" (Tidak hadir)")).join("; ")||"-",agenda=(f.agenda||[]).filter(Boolean).map((x,i)=>(i+1)+". "+ntEsc(x)).join("<br>")||"-",rows=(bs||[]).map((b,i)=>'<tr><td class="no">'+(i+1)+'</td><td><b>'+ntEsc(b.pokok||"-")+'</b><br>'+ntEsc(b.uraian||"")+(b.penyampai?'<p><b>Penyampaian:</b> '+ntEsc(b.penyampai)+'</p>':"")+'</td><td>'+ntEsc(b.usulan||"-")+'</td><td>'+ntEsc(b.tanggapan||"-")+'</td><td>'+ntEsc(b.keputusan||"-")+(b.penanggung_jawab?'<p><b>Tindak lanjut:</b> '+ntEsc(b.penanggung_jawab)+(b.tenggat?' · '+fmt(b.tenggat):"")+'</p>':"")+'</td></tr>').join("");
+const html='<!doctype html><html lang="id"><head><meta charset="utf-8"><title>Notulensi - '+ntEsc(f.judul)+'</title><style>@page{size:A4;margin:18mm 18mm 17mm}*{box-sizing:border-box}body{font:11pt Arial,sans-serif;color:#111;line-height:1.45;margin:0}.toolbar{position:sticky;top:0;background:#e9efed;padding:10px;text-align:center}.toolbar button{padding:9px 18px;border:0;border-radius:7px;background:#087f68;color:white;font-weight:bold;cursor:pointer;margin:0 4px}.sheet{max-width:210mm;margin:18px auto;background:white}.kop{display:flex;align-items:center;justify-content:center;gap:14px;text-align:center;min-height:72px}.kop img{width:66px;height:66px;object-fit:contain}.kop .nama{font-size:15pt;font-weight:800;text-transform:uppercase}.kop .alamat{font-size:9pt;margin-top:4px}.garis{border:0;border-top:3px double #111;margin:9px 0 18px}.judul{text-align:center;font-size:14pt;font-weight:bold;text-decoration:underline;margin:10px 0 16px}.meta{width:100%;border-collapse:collapse;margin-bottom:12px}.meta td{padding:3px 5px;vertical-align:top}.meta td:first-child{width:145px}.section{font-weight:bold;margin:14px 0 6px}.tbl{width:100%;border-collapse:collapse;table-layout:fixed;font-size:9pt}.tbl th,.tbl td{border:1px solid #333;padding:6px;vertical-align:top;overflow-wrap:anywhere}.tbl th{background:#e7f1ee;text-align:center}.tbl tr{break-inside:avoid;page-break-inside:avoid}.tbl .no{width:28px;text-align:center}.tbl p{margin:5px 0 0}.teks{white-space:pre-wrap}.sign{display:grid;grid-template-columns:1fr 1fr;gap:35px;margin-top:28px;text-align:center;break-inside:avoid}.signbox{min-height:125px}.editable{display:inline-block;min-width:140px;border-bottom:1px dashed #888;padding:2px}.sigspace{height:65px}.foot{font-size:9pt;margin-top:12px}.toolbar{display:block}@media print{.toolbar{display:none}.sheet{margin:0;max-width:none}.editable{border:0}.tbl th{background:#e7f1ee!important;-webkit-print-color-adjust:exact;print-color-adjust:exact}}@media screen{body{background:#e5e9e7}.sheet{padding:18mm;background:white;box-shadow:0 3px 18px #0002}}</style></head><body><div class="toolbar"><button onclick="window.print()">Cetak / Simpan PDF</button><button onclick="window.close()">Tutup</button><span style="font-size:12px;margin-left:8px">Nama dan jabatan tanda tangan dapat diedit langsung sebelum dicetak.</span></div><main class="sheet"><header class="kop">'+(logo?'<img src="'+ntEsc(logo)+'" alt="Logo">':"")+'<div><div class="nama">'+ntEsc(nama)+'</div><div class="alamat">'+ntEsc(alamat)+'</div></div></header><hr class="garis"><div class="judul">BERITA ACARA DAN NOTULENSI RAPAT PENGURUS</div><table class="meta"><tr><td>Nama rapat</td><td>: '+ntEsc(f.judul)+'</td></tr><tr><td>Hari / tanggal</td><td>: '+ntEsc(fmt(f.tanggal))+'</td></tr><tr><td>Waktu</td><td>: '+ntEsc(ntWkt(f)||"-")+'</td></tr><tr><td>Tempat</td><td>: '+ntEsc(f.tempat||"-")+'</td></tr><tr><td>Ketua rapat</td><td>: '+ntEsc(f.ketua_rapat||"-")+'</td></tr><tr><td>Notulis</td><td>: '+ntEsc(f.notulis||"-")+'</td></tr><tr><td>Peserta</td><td>: '+pes+'</td></tr><tr><td>Agenda</td><td>: '+agenda+'</td></tr></table><div class="section">PEMBAHASAN RAPAT</div><table class="tbl"><thead><tr><th style="width:28px">No.</th><th style="width:27%">Pokok Pembahasan / Penyampaian</th><th style="width:19%">Usulan</th><th style="width:19%">Jawaban / Tanggapan</th><th style="width:27%">Keputusan / Tindak Lanjut</th></tr></thead><tbody>'+(rows||'<tr><td colspan="5" style="text-align:center">Belum ada pembahasan.</td></tr>')+'</tbody></table><div class="section">KESIMPULAN RAPAT</div><div class="teks">'+ntEsc(f.kesimpulan||"-")+'</div>'+(f.catatan_tambahan?'<div class="section">CATATAN TAMBAHAN</div><div class="teks">'+ntEsc(f.catatan_tambahan)+'</div>':"")+'<div class="foot">Rapat ditutup pada: '+ntEsc(ntT(f.waktu_penutupan)||"-")+'</div><div class="sign"><div class="signbox"><div contenteditable="true" class="editable">Ketua Rapat</div><div class="sigspace"></div><b contenteditable="true" class="editable">'+ntEsc(f.ketua_rapat||"")+'</b></div><div class="signbox"><div contenteditable="true" class="editable">Notulis</div><div class="sigspace"></div><b contenteditable="true" class="editable">'+ntEsc(f.notulis||"")+'</b></div></div></main></body></html>';
+const w=window.open("","_blank");if(!w){alert("Izinkan pop-up untuk membuka pratinjau/cetak notulensi.");return}w.document.open();w.document.write(html);w.document.close();if(mode==="print")setTimeout(()=>w.print(),650);};
 /* ---------- Formulir (A. Identitas, B. Pembahasan, C. Penutup, D. Pengelolaan) ---------- */
 function NtForm({id,ro0,canWrite,toast,back}){
 const[f,setF]=useState(NT_T0),[bs,setBs]=useState([]),[ro,setRo]=useState(id?ro0!==false:false),[ld,setLd]=useState(!!id),[er,setEr]=useState(""),[dirty,setDirty]=useState(false),[m,setM]=useState(null),[pt,setPt]=useState(""),[pg,setPg]=useState(null),[bz,act]=useNact(toast);
@@ -2013,6 +1982,7 @@ h(LpSec,{t:"B. Pembahasan Rapat ("+bs.length+")",r:!lock&&h(LpBtn,{k:1,on:()=>se
 !bs.length&&h("p",{className:"text-xs mut"},"Belum ada pembahasan."),bs.map(kartu)),
 h(LpSec,{t:"C. Penutup"},I("kesimpulan","Kesimpulan rapat","area"),I("catatan_tambahan","Catatan tambahan","area"),I("waktu_penutupan","Waktu penutupan","time"))),
 h(LpSec,{t:"D. Pengelolaan"},h("div",{className:"flex flex-wrap gap-2"},
+h(LpBtn,{on:()=>ntCetak(f,bs,"preview"),ch:"Pratinjau Cetak"}),h(LpBtn,{k:1,on:()=>ntCetak(f,bs,"print"),ch:"Cetak Notulensi"}),
 !lock&&h(LpBtn,{k:1,d:bz,on:simpan,ch:bz?"Menyimpan...":"Simpan ke Supabase"}),
 lock&&canWrite&&h(LpBtn,{k:1,on:()=>setRo(false),ch:"Edit notulensi"}),
 f.id&&canWrite&&h(LpBtn,{d:bz,on:hapus,ch:"Hapus notulensi"}),
@@ -2042,8 +2012,7 @@ h("button",{onClick:()=>buka(r.id,true),className:"w-full text-left"},h("b",{cla
 h("div",{className:"flex gap-2"},h(LpBtn,{on:()=>buka(r.id,true),ch:"Buka"}),canWrite&&h(LpBtn,{on:()=>buka(r.id,false),ch:"Edit"}),canWrite&&h(LpBtn,{d:bz,on:()=>hapus(r),ch:"Hapus"})))}),
 rows.length>=lim&&h(LpBtn,{on:()=>setLim(x=>x+30),ch:"Muat lebih banyak"})))}
 /* ---------- Menu Notulensi: tab baru "Notulensi Rapat" + fitur lama (Sidang Evaluasi & Keputusan) tetap utuh ---------- */
-function NotulensiHub({toast,adm}){const TB=["Notulensi Rapat","Sidang Evaluasi dan Keputusan"],[tb,setTb]=useState(TB[0]);
-return h("div",{className:"space-y-3 fade"},h("div",{className:"flex gap-2 overflow-x-auto pb-1"},TB.map(x=>h(Pill,{key:x,k:tb===x,on:()=>setTb(x),ch:x}))),tb===TB[0]?h(NtRapat,{key:"nt",toast,adm}):h(NotulensiLama,{key:"lama",toast,adm}))}
+function NotulensiHub({toast,adm}){return h(NtRapat,{toast,adm})}
 function PengurusApp({auth,logout,toast}){const NAV=["Dashboard Laporan","Laporan Bulanan","Evaluasi Ketetapan Pengurus","Unduh dan Cetak Laporan","Notulensi"],[p,setP]=useState(NAV[0]);
 return h("div",{className:"min-h-screen p-3 md:p-6 max-w-5xl mx-auto space-y-3"},
 h("div",{className:"glass p-4 flex justify-between items-center gap-3"},h("div",{className:"min-w-0"},h("div",{className:"text-xs font-bold uppercase tracking-widest mut"},"PPRM · Laporan & Sidang"),h("b",{className:"block truncate"},auth.name)),h("button",{onClick:logout,className:"grad px-4 py-2 rounded-2xl text-sm font-bold"},"Keluar")),
